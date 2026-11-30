@@ -3,8 +3,9 @@
 #   docker compose up -d --force-recreate
 # Exemplo só para uma rodada:  ORION_CPUS=0.5 docker compose up -d --force-recreate
 
-# Nome do projeto: os containers ficam fiware-orion-1, fiware-mongodb-1, fiware-iotagent-lora-1 ...
-COMPOSE_PROJECT_NAME=fiware
+# Nome do projeto: igual ao do compose original, para manter os mesmos containers (docker-orion-1, docker-mongodb-1,
+# docker-iotagent-lora-1) e os mesmos volumes (docker_mongo_data_lora, docker_postgres_data), sem perder dados/provisionamento.
+COMPOSE_PROJECT_NAME=docker
 
 # ===== BASELINE =====
 # CPU: número de CPUs lógicas (0.5 = meio núcleo). Memória: 512m, 2g, ...

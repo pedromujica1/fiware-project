@@ -36,7 +36,7 @@ cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor | sort | uniq -c
 - [ ] **Copiar o projeto** do PC antigo e **substituir** `docker-compose.yaml` e `.env` pelos novos
 ```bash
 mkdir -p ~/fiware && scp -r fiware-user@IP_DO_PC_ANTIGO:~/Desktop/fiware/fiware-project/docker/. ~/fiware/
-# copie para ~/fiware os docker-compose.yaml e .env novos (sobrescrevendo)
+# copie para ~/fiware os docker-compose.yaml e .env novos (sobrescrevendo) e o analisar.py
 cd ~/fiware
 ls -a                    # config cygnus data log postgres prometheus docker-compose.yaml .env
 grep -E "listener|allow_anonymous" config/mosquitto.conf    # precisa ter: listener 1883 e allow_anonymous true
@@ -69,21 +69,7 @@ mkdir -p ~/fiware/resultados
 docker compose images > resultados/versoes.txt
 ```
 
-- [ ] **Criar as funções de apoio** (usadas em D)
-```bash
-cat > ~/fiware/helpers.sh <<'EOF'
-cpu_stat() {   # throttling de CPU por container (cgroup v2)
-  for c in fiware-orion-1 fiware-iotagent-lora-1 fiware-mongodb-1 fiware-cygnus db-postgres mosquitto; do
-    id=$(docker inspect -f '{{.Id}}' $c)
-    echo "$c $(grep -E 'nr_periods|nr_throttled|throttled_usec' /sys/fs/cgroup/system.slice/docker-$id.scope/cpu.stat | tr '\n' ' ')"
-  done
-}
-rows() {       # linhas inseridas pelo Cygnus (contador acumulado: use a diferença entre antes e depois)
-  docker exec db-postgres psql -U postgres -d postgres -tAc "SELECT coalesce(sum(n_tup_ins),0) FROM pg_stat_user_tables WHERE schemaname='openiot'"
-}
-EOF
-source ~/fiware/helpers.sh
-```
+- [ ] **Monitoramento:** criar o `helpers.sh` e copiar o `analisar.py` (ver `monitoramento-fiware.md`, seção 2).
 
 ---
 
@@ -148,44 +134,52 @@ Desfazer (em cada PC): `sudo nmcli connection delete teste-direto`
 
 ---
 
-## D. Para cada rodada (repetir por nível)
+## D. Estratégia e rodadas
 
-Níveis sugeridos: `0.25 / 0.5 / 1 / 2 / 4` CPUs, **um componente por vez** (valores finais a definir após o `docker stats` do pico).
+### D.1 Estratégia: três etapas
 
-- [ ] **1. Definir o nível e recriar** (exemplo: Orion com 0.5 CPU)
+| Etapa | O que fazer | Pergunta que responde |
+|---|---|---|
+| **1. Calibração** | pico (1000 RPS) com limites folgados; use o resumo do `analisar.py` e ajuste o `.env` até nenhum container ficar limitado no baseline | qual é a demanda natural de cada componente? |
+| **2. Perfis globais** | três perfis aplicados a **todos** os componentes de uma vez: **agressivo** (tetos folgados, ninguém limitado: referência), **moderado** (~1,0 a 1,5× o pico observado) e **restrito** (~0,5× o pico) | escalar a pilha inteira melhora o desempenho? onde satura? |
+| **3. Varredura por componente** | só nos componentes que as etapas 1 e 2 mostrarem limitados (`thr %` alto; ver `monitoramento-fiware.md`, seção 5.1): um por vez em `0.25 / 0.5 / 1 / 2 / 4` CPUs, o resto no baseline | qual componente é o gargalo? |
+
+Por que não só dois perfis (agressivo e moderado): dois pontos não mostram se o ganho é linear ou se satura, e como tudo muda junto você não sabe qual componente causou a diferença. Com três perfis já aparece a curva, e a etapa 3 atribui o efeito a um componente.
+
+Estimativa com 3 taxas (baixa, média e pico) e 5 repetições: perfis globais = 3 × 3 × 5 = **45 rodadas**; varredura em 2 componentes × 4 níveis × 3 taxas × 5 = **120 rodadas**. Cada rodada leva cerca de 1 min de teste, mais a recriação dos containers e o `depois` (~40 s).
+
+Regras para manter a comparação válida:
+- **Congele** o baseline (`cp .env resultados/baseline.env`) e não redistribua recursos entre as rodadas das etapas 2 e 3.
+- Nos perfis globais, varie a **CPU**. Mantenha a memória do baseline, exceto onde a calibração mostrar pressão. O IoT Agent precisa de pelo menos 5g por causa do heap de 4096 MB do Node.
+- Cada arquivo de perfil é uma cópia **completa** do `.env`, incluindo `COMPOSE_PROJECT_NAME=docker`.
+
+### D.2 Criar os perfis (uma vez, depois da calibração)
+
 ```bash
-cd ~/fiware && source helpers.sh
-sed -i 's/^ORION_CPUS=.*/ORION_CPUS=0.5/' .env
-docker compose up -d --force-recreate
-docker inspect $(docker compose ps -q) --format '{{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}}'    # 0.5 CPU = 500000000
-```
-Limpe os dados da rodada anterior como você fazia no artigo e reprovisione se necessário.
-
-- [ ] **2. Antes do teste**
-```bash
-tag=orion0.5_rps1000          # identifica a rodada: componente+nível_taxa
-cp .env resultados/$tag.env
-cpu_stat > resultados/$tag.antes ; rows > resultados/$tag.rows_antes
-```
-
-- [ ] **3. Durante o teste** (rode o JMeter no cliente; aqui, em outro terminal; Ctrl+C ao terminar)
-```bash
-while true; do docker stats --no-stream --format '{{.Name}},{{.CPUPerc}},{{.MemUsage}}' | sed "s/^/$(date +%T),/"; sleep 5; done > resultados/$tag.stats.csv
-```
-
-- [ ] **4. Depois do teste**
-```bash
-sleep 40                                   # flush do Cygnus (batch_timeout = 30 s)
-cpu_stat > resultados/$tag.depois ; rows > resultados/$tag.rows_depois
-docker inspect $(docker compose ps -aq) --format '{{.Name}} OOM={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}'
-docker logs --since 10m fiware-cygnus 2>&1 | grep -iE "channel|exception" | tail -20
-curl -s localhost:1026/statistics | python3 -m json.tool | head -60       # fila de notificações do Orion
+cd ~/fiware && mkdir -p perfis
+cp .env perfis/agressivo.env     # baseline folgado já calibrado
+cp .env perfis/moderado.env      # edite os *_CPUS para ~1,0 a 1,5x o pico observado
+cp .env perfis/restrito.env      # edite os *_CPUS para ~0,5x o pico observado
 ```
 
-Como ler:
-- **throttling** = diferença de `nr_throttled` ÷ diferença de `nr_periods` entre `.antes` e `.depois` (perto de 0 = o limite de CPU não foi o gargalo)
-- **escritas** = (`rows_depois` − `rows_antes`) ÷ 4
-- qualquer `OOM=true`, `restarts` > 0 ou erro de canal no Cygnus invalida a rodada
+### D.3 Para cada rodada
+
+- [ ] **1. Aplicar a configuração e recriar**
+```bash
+cd ~/fiware
+# perfil completo:
+docker compose --env-file perfis/moderado.env up -d --force-recreate
+# ou um nível único no .env padrão (exemplo: Orion com 0.5 CPU):
+sed -i 's/^ORION_CPUS=.*/ORION_CPUS=0.5/' .env && docker compose up -d --force-recreate
+
+# conferir o que foi aplicado (0.5 CPU = 500000000):
+docker inspect $(docker compose ps -q) --format '{{.Name}} cpus={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}}'
+```
+Antes de cada rodada rode `limpa` (TRUNCATE na tabela do Cygnus; ver `monitoramento-fiware.md`). Reprovisione se necessário.
+
+- [ ] **2. Monitorar e medir:** `antes` → `monitora` (durante o JMeter) → `depois` → `analisar.py`. Os comandos estão no `monitoramento-fiware.md` (seção 3).
+
+- [ ] **3. Repetir** 5× por configuração e taxa, cada repetição com uma tag própria (`moderado_rps1000_r1`, `_r2` ...).
 
 ---
 

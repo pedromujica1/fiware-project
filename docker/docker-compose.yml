@@ -52,29 +52,32 @@ services:
     hostname: cygnus
     container_name: fiware-cygnus
     networks:
-        - LoRaWAN
+      - LoRaWAN
     depends_on:
-        - postgres-db
+      - postgres-db
     expose:
-        - "5080"
+      - "5080"
     ports:
-        - "5055:5055"
-        - "5080:5080"
+      - "5055:5055"
+      - "5080:5080"
     environment:
-        - "CYGNUS_POSTGRESQL_HOST=postgres-db"
-        - "CYGNUS_POSTGRESQL_PORT=5432"
-        - "CYGNUS_POSTGRESQL_USER=postgres"
-        - "CYGNUS_POSTGRESQL_PASS=password"
-        - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
-        - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
-        - "CYGNUS_LOG_LEVEL=INFO"
-        - "CYGNUS_API_PORT=5080"
-        - "CYGNUS_SERVICE_PORT=5055"
+      #- "CYGNUS_SKIP_CONF_GENERATION=true"
+      #- "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
+      - "CYGNUS_LOG_LEVEL=INFO"
+      - "CYGNUS_API_PORT=5080"
+      - "CYGNUS_SERVICE_PORT=5055"
+      - "CYGNUS_POSTGRESQL_HOST=postgres-db"
+      - "CYGNUS_POSTGRESQL_PORT=5432"
+      - "CYGNUS_POSTGRESQL_USER=postgres"
+      - "CYGNUS_POSTGRESQL_PASS=password"
+      - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
+      - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
+      - "CYGNUS_LOG_LEVEL=INFO"
+      - "CYGNUS_API_PORT=5080"
+      - "CYGNUS_SERVICE_PORT=5055"
+      #- "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     volumes:
-    - ./cygnus/agent.conf:/tmp/agent.conf:ro
-    command: >
-      /bin/sh -c "cp /tmp/agent.conf /opt/apache-flume/conf/agent.conf
-      && exec /cygnus-entrypoint.sh"
+      - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
  
   #servidor mosquito
   mosquitto:

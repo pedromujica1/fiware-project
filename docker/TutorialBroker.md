@@ -59,7 +59,7 @@ EOF
 Executa um contêiner temporário para gerar o hash da senha dentro de `pwfile`:
 
 ```bash
-docker exec mosquitto mosquitto_passwd -b /mosquitto/config/pwfile user password
+docker exec mosquitto mosquitto_passwd -b /mosquitto/config/pwfile admin password
 ```
 
 
