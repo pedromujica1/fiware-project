@@ -4,6 +4,7 @@ services:
   mongodb:
     image: mongo:4.4
     hostname: mongodb
+    command: mongod --logpath /dev/null
     ports:
       - "27017:27017"
     networks:
@@ -13,15 +14,15 @@ services:
     image: fiware/orion:latest
     ports:
       - "1026:1026"
-    command: -dbURI mongodb://mongodb:27017 -logLevel DEBUG -noCache INFO -logForHumans
+    command: -dbURI mongodb://mongodb:27017 
     hostname: orion
     depends_on:
       - mongodb
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://0.0.0.0:1026/version"]
-      interval: 1m
-      timeout: 10s
-      retries: 3
+    #healthcheck:
+    #  test: ["CMD", "curl", "-f", "http://0.0.0.0:1026/version"]
+    #  interval: 1m
+    #  timeout: 10s
+    #  retries: 3
     networks:
       - LoRaWAN
 

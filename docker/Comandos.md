@@ -61,3 +61,13 @@ WHERE name IN (
 );"
 ```
 
+```bash
+curl -s 'http://localhost:1026/v2/subscriptions'   -H 'fiware-service: openiot'   -H 'fiware-servicepath: /#' | jq
+```
+
+```bash
+docker exec -it $(docker ps -qf "name=iotagent-lora") grep -n "logLevel" /opt/iotagent-lora/docker/config-docker.js
+```
+
+
+Grafana dashboard 14282

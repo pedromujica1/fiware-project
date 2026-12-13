@@ -10,25 +10,26 @@ services:
     extends:
       file: docker-compose-dev.yml
       service: orion
-    command: -dbURI mongodb://mongodb:27017 -logLevel INFO -logForHumans -statCounters -statNotifQueue -notificationMode threadpool
+    command: -dbURI mongodb://mongodb:27017 -notificationMode threadpool
+
 
   iotagent-lora:
-    restart: unless-stopped
-    depends_on:
-      - orion
-      - mongodb
-    entrypoint: bin/iotagent-lora docker/config-docker.js
-    hostname: iotagent-lora
     image: ioeari/iotagent-lora
+    hostname: iotagent-lora
+    entrypoint: bin/iotagent-lora docker/config-docker.js
+    depends_on: [orion, mongodb]
+    networks: [LoRaWAN]
     ports:
       - "4041:4041"
-    networks:
-      - LoRaWAN
+      - "4061:4061"
     environment:
       - NODE_OPTIONS=--max-old-space-size=4096
+    volumes:
+      - ./config-docker.js:/opt/iotagent-lora/docker/config-docker.js:ro
+      
 
   postgres-db:
-    image: postgres:16
+    image: postgres:18
     hostname: postgres-db
     container_name: db-postgres
     expose:
@@ -47,37 +48,67 @@ services:
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
       
   
+  # cygnus:
+  #   image: fiware/cygnus-ngsi:latest
+  #   hostname: cygnus
+  #   container_name: fiware-cygnus
+  #   networks:
+  #       - LoRaWAN
+  #   depends_on:
+  #       - postgres-db
+  #   expose:
+  #       - "5080"
+  #   ports:
+  #       - "5055:5055"
+  #       - "5080:5080"
+  #   environment:
+  #       - "CYGNUS_SKIP_CONF_GENERATION=true"
+  #       - "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
+  #       - "CYGNUS_POSTGRESQL_HOST=postgres-db"
+  #       - "CYGNUS_POSTGRESQL_PORT=5432"
+  #       - "CYGNUS_POSTGRESQL_USER=postgres"
+  #       - "CYGNUS_POSTGRESQL_PASS=password"
+  #       - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
+  #       - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
+  #       - "CYGNUS_LOG_LEVEL=ERROR"
+  #       - "CYGNUS_API_PORT=5080"
+  #       - "CYGNUS_SERVICE_PORT=5055"
+  #       - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+  #   volumes:
+  #     - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
+
   cygnus:
     image: fiware/cygnus-ngsi:latest
     hostname: cygnus
     container_name: fiware-cygnus
     networks:
-      - LoRaWAN
+        - LoRaWAN
     depends_on:
-      - postgres-db
+        - postgres-db
     expose:
-      - "5080"
+        - "5080"
     ports:
-      - "5055:5055"
-      - "5080:5080"
+        - "5055:5055"
+        - "5080:5080"
     environment:
-      #- "CYGNUS_SKIP_CONF_GENERATION=true"
-      #- "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
-      - "CYGNUS_LOG_LEVEL=INFO"
-      - "CYGNUS_API_PORT=5080"
-      - "CYGNUS_SERVICE_PORT=5055"
-      - "CYGNUS_POSTGRESQL_HOST=postgres-db"
-      - "CYGNUS_POSTGRESQL_PORT=5432"
-      - "CYGNUS_POSTGRESQL_USER=postgres"
-      - "CYGNUS_POSTGRESQL_PASS=password"
-      - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
-      - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
-      - "CYGNUS_LOG_LEVEL=INFO"
-      - "CYGNUS_API_PORT=5080"
-      - "CYGNUS_SERVICE_PORT=5055"
-      #- "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+    - "CYGNUS_SKIP_CONF_GENERATION=true"
+    - "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
+    - "CYGNUS_POSTGRESQL_HOST=postgres-db"
+    - "CYGNUS_POSTGRESQL_PORT=5432"
+    - "CYGNUS_POSTGRESQL_USER=postgres"
+    - "CYGNUS_POSTGRESQL_PASS=password"
+    - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
+    - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
+    - "CYGNUS_LOG_LEVEL=ERROR"
+    - "CYGNUS_API_PORT=5080"
+    - "CYGNUS_SERVICE_PORT=5055"
+    - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+   
     volumes:
       - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
+    
+
+
  
   #servidor mosquito
   mosquitto:
@@ -128,35 +159,21 @@ services:
     networks:
       - LoRaWAN
 
-   # grafana:
-  #   image: grafana/grafana
-  #   depends_on:
-  #       - postgres-db
-  #   ports:
-  #       - '3003:3000'
-  #   environment:
-  #       - GF_INSTALL_PLUGINS=orchestracities-map-panel,grafana-clock-panel,grafana-worldmap-panel
-  #   networks:
-  #     - LoRaWAN
-  #   volumes:
-  #     - grafana_data:/var/lib/grafana
-  
-  #API de predição
-  # ml-api:
-  #   image: pedromujica1/fiware-ml-api:4.0
-  #   container_name: ml-api
-  #   depends_on:
-  #     - orion
-  #   ports:
-  #     - "8000:8000"
-  
-  #   networks:
-  #     - LoRaWAN
-  #   restart: always
-  #   environment:
-  #     - ORION_BASE_URL=http://orion:1026
-  #     - API_SERVICE_NAME=ml-api
-      
+  grafana:
+    image: grafana/grafana
+    depends_on:
+        - postgres-db
+    ports:
+        - '3003:3000'
+    #environment:
+        #- GF_INSTALL_PLUGINS=orchestracities-map-panel,grafana-clock-panel,grafana-worldmap-panel
+    networks:
+      - LoRaWAN
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+
+
     
 volumes:
   mongo_data_lora: 
