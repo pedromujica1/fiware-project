@@ -14,7 +14,7 @@ services:
     image: fiware/orion:latest
     ports:
       - "1026:1026"
-    command: -dbURI mongodb://mongodb:27017 
+    command: -dbURI mongodb://mongodb:27017 -noCache
     hostname: orion
     depends_on:
       - mongodb
