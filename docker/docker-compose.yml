@@ -72,6 +72,7 @@ services:
         - "CYGNUS_LOG_LEVEL=ERROR"
         - "CYGNUS_API_PORT=5080"
         - "CYGNUS_SERVICE_PORT=5055"
+        - "CYGNUS_POSTGRESQL_DATA_MODEL=dm-by-entity-type"
         - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     volumes:
       - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
