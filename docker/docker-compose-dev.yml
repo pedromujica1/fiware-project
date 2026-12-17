@@ -11,10 +11,10 @@ services:
       - LoRaWAN
 
   orion:
-    image: fiware/orion:latest
+    image: fiware/orion:4.4.0
     ports:
       - "1026:1026"
-    command: -dbURI mongodb://mongodb:27017 -noCache
+    command: -dbURI mongodb://mongodb:27017 -noCache -statCounters -statNotifQueue
     hostname: orion
     depends_on:
       - mongodb

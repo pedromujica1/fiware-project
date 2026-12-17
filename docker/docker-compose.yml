@@ -10,11 +10,11 @@ services:
     extends:
       file: docker-compose-dev.yml
       service: orion
-    command: -dbURI mongodb://mongodb:27017 -notificationMode threadpool -noCache -logLevel ERROR
+    command: -dbURI mongodb://mongodb:27017 -notificationMode threadpool -logLevel ERROR -statCounters -statNotifQueue 
 
 
   iotagent-lora:
-    image: ioeari/iotagent-lora
+    image: ioeari/iotagent-lora:latest
     hostname: iotagent-lora
     entrypoint: bin/iotagent-lora docker/config-docker.js
     depends_on: [orion, mongodb]
@@ -26,10 +26,12 @@ services:
       - NODE_OPTIONS=--max-old-space-size=4096
     volumes:
       - ./config-docker.js:/opt/iotagent-lora/docker/config-docker.js:ro
+      - ./ttnAppService1.js:/opt/iotagent-lora/lib/applicationServers/ttnAppService.js:ro
+
       
 
   postgres-db:
-    image: postgres:18
+    image: postgres:18.3
     hostname: postgres-db
     container_name: db-postgres
     expose:
@@ -47,73 +49,38 @@ services:
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
       
-  
-  # cygnus:
-  #   image: fiware/cygnus-ngsi:latest
-  #   hostname: cygnus
-  #   container_name: fiware-cygnus
-  #   networks:
-  #       - LoRaWAN
-  #   depends_on:
-  #       - postgres-db
-  #   expose:
-  #       - "5080"
-  #   ports:
-  #       - "5055:5055"
-  #       - "5080:5080"
-  #   environment:
-  #       - "CYGNUS_SKIP_CONF_GENERATION=true"
-  #       - "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
-  #       - "CYGNUS_POSTGRESQL_HOST=postgres-db"
-  #       - "CYGNUS_POSTGRESQL_PORT=5432"
-  #       - "CYGNUS_POSTGRESQL_USER=postgres"
-  #       - "CYGNUS_POSTGRESQL_PASS=password"
-  #       - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
-  #       - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
-  #       - "CYGNUS_LOG_LEVEL=ERROR"
-  #       - "CYGNUS_API_PORT=5080"
-  #       - "CYGNUS_SERVICE_PORT=5055"
-  #       - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
-  #   volumes:
-  #     - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
-
+  #docker compose up -d --force-recreate cygnus
+  #docker cp ./cygnus/agent.conf fiware-cygnus:/opt/apache-flume/conf/agent.conf
+  #docker restart fiware-cygnus
   cygnus:
-    image: fiware/cygnus-ngsi:latest
+    image: fiware/cygnus-ngsi:3.16.0
     hostname: cygnus
     container_name: fiware-cygnus
     networks:
-      - LoRaWAN
+        - LoRaWAN
     depends_on:
-      - postgres-db
+        - postgres-db
     expose:
-      - "5080"
+        - "5080"
     ports:
-      - "5055:5055"
-      - "5080:5080"
+        - "5055:5055"
+        - "5080:5080"
     environment:
-      
-      - "CYGNUS_POSTGRESQL_HOST=postgres-db"
-      - "CYGNUS_POSTGRESQL_PORT=5432"
-      - "CYGNUS_POSTGRESQL_USER=postgres"
-      - "CYGNUS_POSTGRESQL_PASS=password"
-      - "CYGNUS_POSTGRESQL_DATABASE=postgres"
-      - "CYGNUS_SERVICE_PORT=5055"
-      - "CYGNUS_POSTGRESQL_SERVICE_PORT=5055"
-      - "CYGNUS_API_PORT=5080"
-      - "CYGNUS_MONITORING_TYPE=http"
-      - "CYGNUS_POSTGRESQL_BATCH_SIZE=2000"
-      - "CYGNUS_POSTGRESQL_BATCH_TIMEOUT=30"
-      - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
-      - "CYGNUS_LOG_LEVEL=ERROR"
-      - "CYGNUS_LOG_APPENDER=console"
-      - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
-    
-
-
+        - "CYGNUS_SKIP_CONF_GENERATION=true"
+        - "CYGNUS_POSTGRESQL_SKIP_CONF_GENERATION=true"
+        - "CYGNUS_POSTGRESQL_ENABLE_CACHE=true"
+        - "CYGNUS_LOG_LEVEL=ERROR"
+        - "CYGNUS_API_PORT=5080"
+        - "CYGNUS_SERVICE_PORT=5055"
+        - "FLUME_JAVA_OPTS=-Xms4g -Xmx4g -XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+    volumes:
+      - ./cygnus/agent.conf:/opt/apache-flume/conf/agent.conf:ro
+   
+  
  
   #servidor mosquito
   mosquitto:
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2.0.22
     hostname: mqtt
     container_name: mosquitto
     ports:
@@ -174,8 +141,6 @@ services:
       - grafana_data:/var/lib/grafana
 
 
-
-    
 volumes:
   mongo_data_lora: 
   lora_device_data:

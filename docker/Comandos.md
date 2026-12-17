@@ -71,3 +71,57 @@ docker exec -it $(docker ps -qf "name=iotagent-lora") grep -n "logLevel" /opt/io
 
 
 Grafana dashboard 14282
+
+#deleta e ve statiscs do orion
+ curl -s -X DELETE localhost:1026/statistics | jq
+ curl -s -X GET localhost:1026/statistics | jq
+
+#ve estataticas do cygnus
+ curl -s http://localhost:5080/v1/stats | jq
+
+# notificacao do cygnus
+fiware-user@fiware-user-B450M-DS3H-V2:~/Desktop/fiware/pedro/fiware-project/dummy$ curl -s http://localhost:1026/v2/subscriptions \
+  -H 'fiware-service: openiot' \
+  -H 'fiware-servicepath: /airQuality' | jq
+[
+  {
+    "id": "6b23216f428ce0e914064bf4",
+    "description": "Notify Cygnus only sensor attrs",
+    "status": "active",
+    "subject": {
+      "entities": [
+        {
+          "idPattern": ".*",
+          "type": "WeatherObserved"
+        }
+      ],
+      "condition": {
+        "attrs": [
+          "temperature",
+          "pressure",
+          "relative_humidity",
+          "TimeInstant"
+        ],
+        "notifyOnMetadataChange": true
+      }
+    },
+    "notification": {
+      "timesSent": 59332,
+      "lastNotification": "2026-12-17T14:23:50.000Z",
+      "attrs": [
+        "temperature",
+        "pressure",
+        "relative_humidity",
+        "TimeInstant"
+      ],
+      "onlyChangedAttrs": true,
+      "attrsFormat": "normalized",
+      "http": {
+        "url": "http://cygnus:5055/notify"
+      },
+      "lastSuccess": "2026-12-17T14:23:50.000Z",
+      "lastSuccessCode": 200,
+      "covered": false
+    }
+  }
+]

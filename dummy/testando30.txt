@@ -1,0 +1,12 @@
+ for i in $(seq 1 30); do
+  docker exec -i mosquitto mosquitto_pub -h mqtt -u admin -P password -t "v3/demoTTN/devices/myDevice${i}/up" -m "{
+    \"app_id\": \"demoTTN\",
+    \"dev_id\": \"myDevice${i}\",
+    \"hardware_serial\": \"0102030405060708\",
+    \"port\": 1,
+    \"counter\": 1,
+    \"is_retry\": false,
+    \"confirmed\": false,
+    \"payload_raw\": \"AHMnSwFnARYCaFADAGQEAQAFAdc=\"
+  }"
+done

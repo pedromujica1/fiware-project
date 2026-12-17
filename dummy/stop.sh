@@ -28,7 +28,8 @@ curl --location 'http://localhost:1026/v2/subscriptions' \
       "attrs": [
         "temperature",
         "pressure",
-        "relative_humidity"
+        "relative_humidity",
+        "TimeInstant"
       ]
     }
   },
@@ -39,7 +40,8 @@ curl --location 'http://localhost:1026/v2/subscriptions' \
     "attrs": [
       "temperature",
       "pressure",
-      "relative_humidity"
+      "relative_humidity",
+      "TimeInstant"
     ],
     "onlyChangedAttrs": true
   },
